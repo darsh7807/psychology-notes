@@ -1,30 +1,19 @@
 /**
- * Psychology Notes — Private-First Interactive Reader
+ * Psychology Notes — Public GitHub Pages Interactive Reader
  *
- * This GitHub Pages site contains ZERO personal notes in its repository.
- * All notes live strictly inside your private GitHub repositories:
- *   - darsh7807/youtube-summaries  (YouTube summaries pushed from DeepTube)
- *   - darsh7807/psychology         (Classic psychology notes)
- *
- * Access modes:
- *   1. On your Mac: auto-connects to your local DeepTube server (`127.0.0.1:48921`)
- *      with zero tokens or login needed.
- *   2. On phone / another device: unlocks using a fine-grained read-only GitHub token
- *      stored only in your own browser's localStorage.
+ * Works anywhere (phone, tablet, desktop) with ZERO login and ZERO API keys.
+ * Automatically fetches live `summaries.json` + Markdown notes from
+ * `darsh7807/psychology-notes` so every note pushed from DeepTube appears immediately.
  */
 
 const CONFIG = {
-  DEFAULT_REPO: 'darsh7807/youtube-summaries',
-  LOCAL_SERVER_URLS: ['http://127.0.0.1:48921', 'http://127.0.0.1:48922'],
+  REPO: 'darsh7807/psychology-notes',
+  BRANCH: 'main',
   STORAGE_THEME: 'psych_notes_theme',
   STORAGE_FONT_SIZE: 'psych_notes_font_size',
-  STORAGE_GH_TOKEN: 'psych_notes_private_gh_token',
 };
 
 const state = {
-  activeRepo: CONFIG.DEFAULT_REPO,
-  accessMode: '', // 'local_server' | 'token' | ''
-  localServerUrl: '',
   notes: [],
   filteredNotes: [],
   selectedPath: '',
@@ -40,19 +29,10 @@ const el = {
   sidebar: document.getElementById('sidebar'),
   backdrop: document.getElementById('sidebar-backdrop'),
   noteCountLabel: document.getElementById('note-count-label'),
-  sourceTabs: Array.from(document.querySelectorAll('.source-tab')),
-  privateUnlock: document.getElementById('private-unlock'),
-  unlockStatusText: document.getElementById('unlock-status-text'),
-  tokenInput: document.getElementById('github-token-input'),
-  saveTokenBtn: document.getElementById('btn-save-token'),
-  retryLocalBtn: document.getElementById('btn-retry-local'),
-  clearTokenBtn: document.getElementById('btn-clear-token'),
   searchInput: document.getElementById('search-input'),
   sortSelect: document.getElementById('sort-select'),
   filterChips: document.getElementById('filter-chips'),
   notesList: document.getElementById('notes-list'),
-  connectionBadge: document.getElementById('connection-badge'),
-  repoFooterLink: document.getElementById('repo-footer-link'),
   topbarCrumb: document.getElementById('topbar-crumb'),
   readerScroll: document.getElementById('reader-scroll'),
   articleContainer: document.getElementById('article-container'),
@@ -264,143 +244,71 @@ function extractVideoId(url) {
   return m ? m[1] : '';
 }
 
-function decodeBase64Utf8(b64) {
-  const bin = atob(String(b64 || '').replace(/\n/g, ''));
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return new TextDecoder('utf-8').decode(bytes);
+function stripLeadingDuplicateHeader(body) {
+  let text = String(body || '').trim();
+  // Strip up to 2 duplicate leading `# Title` or `> **Source:**` lines since hero renders them cleanly
+  for (let pass = 0; pass < 3; pass++) {
+    const h1 = text.match(/^#\s+.+\r?\n*/);
+    if (h1) {
+      text = text.slice(h1[0].length).trim();
+      continue;
+    }
+    const src = text.match(/^>\s*\*\*Source:\*\*.*\r?\n*/i);
+    if (src) {
+      text = text.slice(src[0].length).trim();
+      continue;
+    }
+    break;
+  }
+  return text;
 }
 
-// --- Private Repo Loaders (Local DeepTube Server OR Browser Token) ---
+// --- Live Public Data Fetchers (Zero Login, Instant Refresh) ---
 
-async function discoverLocalServer() {
-  for (const base of CONFIG.LOCAL_SERVER_URLS) {
+async function fetchNotesIndex() {
+  const bust = `t=${Date.now()}`;
+  const urls = [
+    `https://raw.githubusercontent.com/${CONFIG.REPO}/${CONFIG.BRANCH}/summaries.json?${bust}`,
+    `./summaries.json?${bust}`,
+  ];
+  for (const url of urls) {
     try {
-      const controller = new AbortController();
-      const t = setTimeout(() => controller.abort(), 1400);
-      const res = await fetch(`${base}/health`, { signal: controller.signal });
-      clearTimeout(t);
+      const res = await fetch(url, { cache: 'no-store' });
       if (res.ok) {
         const data = await res.json();
-        if (data?.ok && data?.github?.available) {
-          return base;
-        }
+        if (Array.isArray(data?.notes)) return data.notes;
+        if (Array.isArray(data)) return data;
       }
     } catch {
-      // continue
+      // fall through
     }
   }
-  return '';
+  return [];
 }
 
-async function fetchRepoNotesIndex(repo) {
-  // 1. Prefer local DeepTube server on Mac (uses local gh Keychain — zero tokens in browser!)
-  const localUrl = state.localServerUrl || (await discoverLocalServer());
-  if (localUrl) {
+async function fetchNoteMarkdown(filePath) {
+  if (state.contentCache.has(filePath)) return state.contentCache.get(filePath);
+  const bust = `t=${Date.now()}`;
+  const urls = [
+    `https://raw.githubusercontent.com/${CONFIG.REPO}/${CONFIG.BRANCH}/${filePath}?${bust}`,
+    `./${filePath}?${bust}`,
+  ];
+  for (const url of urls) {
     try {
-      const res = await fetch(`${localUrl}/github/notes?repo=${encodeURIComponent(repo)}`, {
-        cache: 'no-store',
-      });
+      const res = await fetch(url, { cache: 'no-store' });
       if (res.ok) {
-        const data = await res.json();
-        if (data.ok && Array.isArray(data.notes)) {
-          state.localServerUrl = localUrl;
-          state.accessMode = 'local_server';
-          return data.notes;
-        }
+        const md = await res.text();
+        state.contentCache.set(filePath, md);
+        return md;
       }
     } catch {
-      state.localServerUrl = '';
+      // fall through
     }
   }
-
-  // 2. Fallback: read-only fine-grained GitHub token saved in localStorage (for mobile / remote)
-  const token = localStorage.getItem(CONFIG.STORAGE_GH_TOKEN) || '';
-  if (!token) {
-    state.accessMode = '';
-    return null;
-  }
-
-  state.accessMode = 'token';
-  const headers = {
-    Authorization: `Bearer ${token}`,
-    Accept: 'application/vnd.github+json',
-  };
-
-  // Try structured summaries.json first
-  const idxRes = await fetch(`https://api.github.com/repos/${repo}/contents/summaries.json`, {
-    headers,
-    cache: 'no-store',
-  });
-  if (idxRes.ok) {
-    const payload = await idxRes.json();
-    const parsed = JSON.parse(decodeBase64Utf8(payload.content));
-    return Array.isArray(parsed?.notes) ? parsed.notes : [];
-  }
-
-  // Otherwise list markdown files in `summaries/` and repo root
-  const notes = [];
-  for (const dir of ['summaries', '']) {
-    const apiPath = dir ? `contents/${dir}` : 'contents';
-    const r = await fetch(`https://api.github.com/repos/${repo}/${apiPath}`, {
-      headers,
-      cache: 'no-store',
-    });
-    if (r.status === 401 || r.status === 403) {
-      throw new Error('GitHub rejected the saved token. Make sure it has Contents: Read access.');
-    }
-    if (!r.ok) continue;
-    const files = await r.json();
-    if (!Array.isArray(files)) continue;
-    for (const f of files) {
-      if (f.type === 'file' && f.name.endsWith('.md') && f.name.toLowerCase() !== 'readme.md') {
-        notes.push({
-          title: f.name
-            .replace(/\.md$/i, '')
-            .replace(/-[a-zA-Z0-9_-]{11}$/, '')
-            .replace(/[_-]+/g, ' '),
-          filePath: f.path,
-          category: repo.includes('psychology') ? 'Psychology' : 'Summary',
-          savedAt: '',
-        });
-      }
-    }
-  }
-  return notes;
+  throw new Error(`Could not load note: ${filePath}`);
 }
 
-async function fetchRepoNoteMarkdown(repo, filePath) {
-  const cacheKey = `${repo}:${filePath}`;
-  if (state.contentCache.has(cacheKey)) return state.contentCache.get(cacheKey);
-
-  if (state.accessMode === 'local_server' && state.localServerUrl) {
-    const res = await fetch(
-      `${state.localServerUrl}/github/note?repo=${encodeURIComponent(repo)}&path=${encodeURIComponent(filePath)}`,
-      { cache: 'no-store' }
-    );
-    if (!res.ok) throw new Error('Failed to fetch private note from local server.');
-    const data = await res.json();
-    const md = data.content || '';
-    state.contentCache.set(cacheKey, md);
-    return md;
-  }
-
-  const token = localStorage.getItem(CONFIG.STORAGE_GH_TOKEN) || '';
-  const res = await fetch(`https://api.github.com/repos/${repo}/contents/${filePath}`, {
-    headers: {
-      Authorization: `Bearer ${token}`,
-      Accept: 'application/vnd.github+json',
-    },
-    cache: 'no-store',
-  });
-  if (!res.ok) throw new Error(`GitHub returned HTTP ${res.status} for ${filePath}`);
-  const data = await res.json();
-  const md = decodeBase64Utf8(data.content);
-  state.contentCache.set(cacheKey, md);
-  return md;
-}
-
-// --- UI Rendering ---
+// --- Rendering ---
 
 function renderFilterChips() {
   const categories = new Set(['All']);
@@ -446,8 +354,7 @@ function applyFiltersAndRenderList() {
   }
 
   state.filteredNotes = list;
-  const repoShort = state.activeRepo.split('/')[1] || state.activeRepo;
-  el.noteCountLabel.textContent = `${list.length} ${list.length === 1 ? 'note' : 'notes'} · ${repoShort}`;
+  el.noteCountLabel.textContent = `${list.length} ${list.length === 1 ? 'note' : 'notes'}`;
 
   if (list.length === 0) {
     el.notesList.innerHTML = `<div class="list-empty">No matching notes.<br>Push a YouTube summary from DeepTube and click ↻ Refresh.</div>`;
@@ -498,7 +405,6 @@ async function selectNote(filePath, { updateHash = true } = {}) {
 
   if (updateHash) {
     const params = new URLSearchParams();
-    params.set('repo', state.activeRepo);
     params.set('note', filePath);
     history.replaceState(null, '', `#${params.toString()}`);
   }
@@ -508,28 +414,19 @@ async function selectNote(filePath, { updateHash = true } = {}) {
   el.readingProgress.style.width = '0%';
 
   try {
-    const rawMd = await fetchRepoNoteMarkdown(state.activeRepo, filePath);
+    const rawMd = await fetchNoteMarkdown(filePath);
     state.selectedRawMarkdown = rawMd;
     const { meta, body } = parseFrontmatter(rawMd);
 
-    let cleanBody = body.trim();
-    const firstH1 = cleanBody.match(/^#\s+(.+)\n*/);
-    const title = meta.title || (firstH1 ? firstH1[1].trim() : note.title) || 'Untitled Note';
-    if (firstH1) {
-      cleanBody = cleanBody.slice(firstH1[0].length).trim();
-    }
-    const sourceLine = cleanBody.match(/^>\s*\*\*Source:\*\*.*\n*/i);
-    if (sourceLine) {
-      cleanBody = cleanBody.slice(sourceLine[0].length).trim();
-    }
-
+    const title = meta.title || note.title || 'Untitled Note';
+    const cleanBody = stripLeadingDuplicateHeader(body);
     const videoUrl = meta.url || note.videoUrl || '';
     const videoId = meta.video_id || note.videoId || extractVideoId(videoUrl);
     const channel = meta.channel || note.channel || '';
     const category = meta.category || note.category || 'Psychology';
     const savedAt = formatDate(meta.saved_at || note.savedAt || '');
     const readMins = estimateReadMinutes(cleanBody);
-    const ghUrl = `https://github.com/${state.activeRepo}/blob/main/${filePath}`;
+    const ghUrl = `https://github.com/${CONFIG.REPO}/blob/${CONFIG.BRANCH}/${filePath}`;
 
     const idx = state.filteredNotes.findIndex((n) => n.filePath === filePath);
     const prevNote = idx > 0 ? state.filteredNotes[idx - 1] : null;
@@ -550,7 +447,7 @@ async function selectNote(filePath, { updateHash = true } = {}) {
               ? `<a class="action-link youtube-link" href="${escapeHtml(sanitizeUrl(videoUrl))}" target="_blank" rel="noopener noreferrer">▶ Watch on YouTube</a>`
               : ''
           }
-          <a class="action-link" href="${escapeHtml(ghUrl)}" target="_blank" rel="noopener noreferrer">🐙 Open in Private Repo</a>
+          <a class="action-link" href="${escapeHtml(ghUrl)}" target="_blank" rel="noopener noreferrer">🐙 View Markdown</a>
         </div>
         ${
           videoId
@@ -602,47 +499,12 @@ async function selectNote(filePath, { updateHash = true } = {}) {
   }
 }
 
-async function loadRepo(repo, { clearCache = false, initialNotePath = '' } = {}) {
-  state.activeRepo = repo;
+async function loadNotes({ clearCache = false, initialNotePath = '' } = {}) {
   if (clearCache) state.contentCache.clear();
-
-  for (const tab of el.sourceTabs) {
-    const active = tab.dataset.repo === repo;
-    tab.classList.toggle('active', active);
-    tab.setAttribute('aria-selected', String(active));
-  }
-
-  el.repoFooterLink.href = `https://github.com/${repo}`;
-  el.noteCountLabel.textContent = 'Loading private notes…';
-  el.privateUnlock.classList.add('hidden');
+  el.noteCountLabel.textContent = 'Loading notes…';
 
   try {
-    const notes = await fetchRepoNotesIndex(repo);
-    if (notes === null) {
-      state.notes = [];
-      el.privateUnlock.classList.remove('hidden');
-      el.clearTokenBtn.classList.toggle('hidden', !localStorage.getItem(CONFIG.STORAGE_GH_TOKEN));
-      el.connectionBadge.textContent = '🔒 Locked';
-      el.noteCountLabel.textContent = 'Private Vault Locked';
-      el.filterChips.innerHTML = '';
-      el.notesList.innerHTML = `<div class="list-empty">Connect on your Mac (with DeepTube local server running) or paste a read-only GitHub token above.</div>`;
-      el.articleContainer.innerHTML = `
-        <div class="empty-state">
-          <div class="empty-icon">🔒</div>
-          <h2>Private Psychology Notes</h2>
-          <p>All summaries stay strictly in your private GitHub repository (<code>${escapeHtml(repo)}</code>).<br>Open this page on your Mac to connect automatically, or unlock with a read-only token in the sidebar.</p>
-        </div>
-      `;
-      return;
-    }
-
-    el.connectionBadge.textContent =
-      state.accessMode === 'local_server' ? '🟢 Local Mac Bridge' : '🔑 Private Token';
-    if (state.accessMode === 'token') {
-      el.clearTokenBtn.classList.remove('hidden');
-    }
-
-    state.notes = notes;
+    state.notes = await fetchNotesIndex();
     renderFilterChips();
     applyFiltersAndRenderList();
 
@@ -658,16 +520,13 @@ async function loadRepo(repo, { clearCache = false, initialNotePath = '' } = {})
       el.articleContainer.innerHTML = `
         <div class="empty-state">
           <div class="empty-icon">🧠</div>
-          <h2>No notes yet in this vault</h2>
-          <p>Click <strong>🐙 Push to GitHub</strong> on any YouTube summary in DeepTube, then hit ↻ Refresh.</p>
+          <h2>No notes published yet</h2>
+          <p>Click <strong>🧠 Push to Psychology Notes</strong> on any YouTube summary in DeepTube, then hit ↻ Refresh.</p>
         </div>
       `;
     }
   } catch (err) {
-    state.notes = [];
-    el.noteCountLabel.textContent = 'Connection error';
-    el.privateUnlock.classList.remove('hidden');
-    el.unlockStatusText.textContent = err.message;
+    el.noteCountLabel.textContent = 'Load error';
     el.notesList.innerHTML = `<div class="list-empty">${escapeHtml(err.message)}</div>`;
   }
 }
@@ -704,11 +563,7 @@ function init() {
     });
   };
 
-  for (const tab of el.sourceTabs) {
-    tab.onclick = () => loadRepo(tab.dataset.repo);
-  }
-
-  el.refreshBtn.onclick = () => loadRepo(state.activeRepo, { clearCache: true });
+  el.refreshBtn.onclick = () => loadNotes({ clearCache: true });
 
   el.searchInput.addEventListener('input', (e) => {
     state.searchQuery = e.target.value;
@@ -719,24 +574,6 @@ function init() {
     state.sortBy = e.target.value;
     applyFiltersAndRenderList();
   });
-
-  el.saveTokenBtn.onclick = () => {
-    const token = el.tokenInput.value.trim();
-    if (!token) return;
-    localStorage.setItem(CONFIG.STORAGE_GH_TOKEN, token);
-    el.tokenInput.value = '';
-    loadRepo(state.activeRepo, { clearCache: true });
-  };
-
-  el.retryLocalBtn.onclick = () => {
-    state.localServerUrl = '';
-    loadRepo(state.activeRepo, { clearCache: true });
-  };
-
-  el.clearTokenBtn.onclick = () => {
-    localStorage.removeItem(CONFIG.STORAGE_GH_TOKEN);
-    loadRepo(state.activeRepo, { clearCache: true });
-  };
 
   el.openSidebarBtn.onclick = openMobileSidebar;
   el.closeSidebarBtn.onclick = closeMobileSidebar;
@@ -750,10 +587,8 @@ function init() {
   });
 
   const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
-  const startRepo = hashParams.get('repo') || CONFIG.DEFAULT_REPO;
   const startNote = hashParams.get('note') || '';
-
-  loadRepo(startRepo, { initialNotePath: startNote });
+  loadNotes({ initialNotePath: startNote });
 }
 
 document.addEventListener('DOMContentLoaded', init);

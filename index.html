@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Psychology Notes</title>
-  <meta name="description" content="Psychology Notes — private personal YouTube summaries and psychology notes reader.">
-  <meta name="robots" content="noindex, nofollow">
+  <title>Psychology Notes — Darshan Kadu</title>
+  <meta name="description" content="Psychology Notes — curated YouTube video summaries and notes on psychology, mindset, and thinking.">
+  <link rel="canonical" href="https://darsh7807.github.io/psychology-notes/">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2318181b'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='32'%3E%F0%9F%A7%A0%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -22,7 +22,7 @@
           <span class="brand-icon" aria-hidden="true">🧠</span>
           <div>
             <h1 class="brand-title">Psychology Notes</h1>
-            <p class="brand-sub" id="note-count-label">Connecting to private vault…</p>
+            <p class="brand-sub" id="note-count-label">Loading notes…</p>
           </div>
         </div>
         <div class="header-actions">
@@ -40,33 +40,8 @@
         </div>
       </div>
 
-      <!-- Private Repo Selector -->
-      <div class="source-switcher" role="tablist" aria-label="Private notes repository">
-        <button class="source-tab active" data-repo="darsh7807/youtube-summaries" role="tab" aria-selected="true">
-          🔒 Summaries
-        </button>
-        <button class="source-tab" data-repo="darsh7807/psychology" role="tab" aria-selected="false">
-          🧠 Psychology
-        </button>
-      </div>
-
-      <!-- Unlock Banner (only shown when local DeepTube server is unreachable and no token is saved) -->
-      <div class="private-unlock hidden" id="private-unlock">
-        <p class="unlock-text" id="unlock-status-text">
-          All notes live in your <strong>private</strong> GitHub repos. On your Mac, open Antigravity so the local server connects automatically — or paste a read-only GitHub token on mobile:
-        </p>
-        <div class="unlock-row">
-          <input type="password" id="github-token-input" placeholder="github_pat_..." autocomplete="off">
-          <button class="small-btn primary" id="btn-save-token">Unlock</button>
-        </div>
-        <div class="unlock-actions">
-          <button class="text-link-btn" id="btn-retry-local">Retry local Mac server</button>
-          <button class="text-link-btn hidden" id="btn-clear-token">Lock / Clear token</button>
-        </div>
-      </div>
-
       <!-- Search + Sort -->
-      <div class="search-box">
+      <div class="search-box" style="padding-top: 12px;">
         <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <circle cx="11" cy="11" r="8"></circle>
           <path d="m21 21-4.3-4.3"></path>
@@ -86,9 +61,9 @@
       <div class="notes-list" id="notes-list" role="listbox" aria-label="Available notes"></div>
 
       <div class="sidebar-footer">
-        <span id="connection-badge">🔒 Private</span>
+        <a href="https://darsh7807.github.io/" target="_blank" rel="noopener noreferrer">Darshan Kadu</a>
         <span>·</span>
-        <a id="repo-footer-link" href="https://github.com/darsh7807/youtube-summaries" target="_blank" rel="noopener noreferrer">Open Private Repo</a>
+        <a id="repo-footer-link" href="https://github.com/darsh7807/psychology-notes" target="_blank" rel="noopener noreferrer">GitHub</a>
       </div>
     </aside>
 
