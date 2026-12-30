@@ -9,4 +9,5 @@ Curated YouTube summaries and notes pushed directly from DeepTube.
 | Date | Note | Source |
 | --- | --- | --- |
 <!-- DEEPTUBE_INDEX -->
+| 2026-12-30 | [Why Overthinkers Make No Progress: Understanding the Trap of Rumination](summaries/why-overthinkers-make-no-progress-understanding-the-trap-of-rumi-1798613905729.md) | — |
 | 2026-12-30 | [How to Stop Thinking About the Things That Stress You Out: Defeating Rumination](summaries/how-to-stop-thinking-about-the-things-that-stress-you-out-defeat-A3OH7joh7So.md) | [YouTube](https://www.youtube.com/watch?v=A3OH7joh7So) |
