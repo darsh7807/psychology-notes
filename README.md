@@ -9,6 +9,7 @@ Curated YouTube summaries and notes pushed directly from DeepTube.
 | Date | Note | Source |
 | --- | --- | --- |
 <!-- DEEPTUBE_INDEX -->
+| 2027-01-02 | [Become Disgustingly Obsessed With Your Life](summaries/become-disgustingly-obsessed-with-your-life-4QTefbTtCUc.md) | [YouTube](https://www.youtube.com/watch?v=4QTefbTtCUc) |
 | 2026-12-30 | [Learn from positive psychology expert Dr. Bettina Hoeppner](summaries/learn-from-positive-psychology-expert-dr-bettina-hoeppner-quTQCEvw2TQ.md) | [YouTube](https://www.youtube.com/watch?v=quTQCEvw2TQ) |
 | 2026-12-30 | [7 Habits of the Most Hopeful People \| Dr. Dan Tomasulo \| TEDxMountainAve](summaries/7-habits-of-the-most-hopeful-people-dr-dan-tomasulo-tedxmountain-4t3HmqBupAk.md) | [YouTube](https://www.youtube.com/watch?v=4t3HmqBupAk) |
 | 2026-12-30 | [Steve Jobs 2005 Stanford Commencement Address](summaries/steve-jobs-2005-stanford-commencement-address-UF8uR6Z6KLc.md) | [YouTube](https://www.youtube.com/watch?v=UF8uR6Z6KLc) |
